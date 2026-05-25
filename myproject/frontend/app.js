@@ -1,4 +1,4 @@
-const API = 'http://localhost:8080';
+const API = 'https://backend-sem-project-1.onrender.com';
 
 function getUser() {
   const u = sessionStorage.getItem('user');

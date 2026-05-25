@@ -1,4 +1,4 @@
-const API = 'http://localhost:8080';
+const API = 'https://backend-sem-project-1.onrender.com';
 
 const WHEEL_SVG = `<svg viewBox="0 0 20 20" fill="none">
   <circle cx="10" cy="10" r="6.5" stroke="rgba(255,255,255,.9)" stroke-width="1.3" fill="none"/>
