@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Find Rides – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="blob blob-1"></div><div class="blob blob-2"></div>
+<div class="blob blob-3"></div><div class="blob blob-4"></div>
+<nav id="nav"></nav>
+
+<div class="page">
+  <div class="section-header">
+    <div><h2>Available Rides</h2><p>Tap "Book" on any ride to secure your seat</p></div>
+    <button class="btn-ghost" onclick="loadRides()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div id="ridesList"></div>
+</div>
+
+<!-- Book Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Confirm Your Booking</div>
+    <div class="modal-row"><span class="modal-row-label">Passenger</span><span class="modal-row-value" id="m_name"></span></div>
+    <div class="modal-divider"></div>
+    <div class="modal-row"><span class="modal-row-label">From</span><span class="modal-row-value" id="m_from"></span></div>
+    <div class="modal-row"><span class="modal-row-label">To</span><span class="modal-row-value" id="m_to"></span></div>
+    <div class="modal-row"><span class="modal-row-label">Departure</span><span class="modal-row-value" id="m_time"></span></div>
+    <div class="modal-row"><span class="modal-row-label">Driver</span><span class="modal-row-value" id="m_driver"></span></div>
+    <div class="modal-row"><span class="modal-row-label">Rating</span><span class="modal-row-value" id="m_rating"></span></div>
+    <div class="modal-divider"></div>
+    <div class="modal-row"><span class="modal-row-label">Seats Available</span><span class="modal-row-value" id="m_avail"></span></div>
+    <div class="field" style="margin-top:16px;">
+      <label>Number of Seats</label>
+      <input type="number" id="m_seats" value="1" min="1"/>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="confirmBook()">Confirm Booking</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+requirePassenger();
+buildNav('home.html', 'passenger');
+const user = getUser();
+let sel = null;
+
+const STATUS_MAP = {
+  'scheduled':   'badge-scheduled',
+  'on the way':  'badge-onway',
+  'arrived':     'badge-onway',
+  'in progress': 'badge-onway',
+  'completed':   'badge-completed',
+};
+
+async function loadRides() {
+  const [ridesRes, ratingsRes] = await Promise.all([
+    api('GET', '/rides', null),
+    api('GET', '/ratings', null),
+  ]);
+  if (!ridesRes.ok) { toast('Failed to load rides.', 'error'); return; }
+
+  // Fetch all user names for drivers
+  const driverIds = [...new Set(ridesRes.data.map(r => r.driver_id))];
+  const driverNames = {};
+  await Promise.all(driverIds.map(async id => {
+    const { ok, data } = await api('GET', `/users/${id}`, null);
+    if (ok) driverNames[id] = data.name;
+  }));
+
+  // Calculate average rating per driver
+  const driverRatings = {};
+  if (ratingsRes.ok && ratingsRes.data) {
+    const ratingsByDriver = {};
+    ratingsRes.data.forEach(r => {
+      if (!ratingsByDriver[r.reviewee_id]) ratingsByDriver[r.reviewee_id] = [];
+      ratingsByDriver[r.reviewee_id].push(r.rating);
+    });
+    Object.entries(ratingsByDriver).forEach(([did, ratings]) => {
+      driverRatings[did] = (ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1);
+    });
+  }
+
+  const avail = ridesRes.data.filter(r => ['scheduled','on the way'].includes(r.status));
+  const el = document.getElementById('ridesList');
+
+  if (avail.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🚗</div><p>No rides available right now.<br>Check back later!</p></div>`;
+    return;
+  }
+
+  el.innerHTML = avail.map(r => {
+    const cls        = STATUS_MAP[r.status] || 'badge-scheduled';
+    const full       = r.seats_available === 0;
+    const driverName = driverNames[r.driver_id] || 'Unknown';
+    const avgRating  = driverRatings[r.driver_id];
+    const ratingHtml = avgRating ? `<div class="meta-chip">⭐ ${avgRating}</div>` : `<div class="meta-chip">⭐ No ratings yet</div>`;
+    const rideData   = JSON.stringify({...r, driverName, avgRating}).replace(/"/g,'&quot;');
+
+    return `
+    <div class="ride-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+        <div class="ride-route">${r.pickup} <span class="route-arrow">→</span> ${r.destination}</div>
+        <span class="badge ${cls}">${r.status}</span>
+      </div>
+      <div class="ride-meta">
+        <div class="meta-chip">🕐 ${r.time}</div>
+        <div class="meta-chip">💺 ${r.seats_available} seat${r.seats_available!==1?'s':''} left</div>
+        <div class="meta-chip">🚗 ${driverName}</div>
+        ${ratingHtml}
+      </div>
+      <div class="ride-divider"></div>
+      <div style="display:flex;justify-content:flex-end;">
+        ${full
+          ? '<span class="badge badge-cancelled">Fully Booked</span>'
+          : `<button class="btn-primary" onclick='openModal(${rideData})'>Book This Ride</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openModal(ride) {
+  sel = ride;
+  document.getElementById('m_name').textContent   = user.name;
+  document.getElementById('m_from').textContent   = ride.pickup;
+  document.getElementById('m_to').textContent     = ride.destination;
+  document.getElementById('m_time').textContent   = ride.time;
+  document.getElementById('m_driver').textContent = ride.driverName || 'Unknown';
+  document.getElementById('m_rating').textContent = ride.avgRating ? `⭐ ${ride.avgRating}` : 'No ratings yet';
+  document.getElementById('m_avail').textContent  = ride.seats_available;
+  document.getElementById('m_seats').value        = 1;
+  document.getElementById('m_seats').max          = ride.seats_available;
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  sel = null;
+}
+
+async function confirmBook() {
+  const seats = parseInt(document.getElementById('m_seats').value) || 1;
+  const { ok, data } = await api('POST', '/bookings/add', {
+    ride_id: sel.ride_id, passenger_id: user.user_id, seats_booked: seats,
+  });
+  if (ok) {
+    closeModal();
+    toast(`Booking confirmed! Your Booking ID is #${data.booking_id}.`, 'success');
+    loadRides();
+  } else {
+    toast(data.error || 'Booking failed. Please try again.', 'error');
+  }
+}
+
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+loadRides();
+</script>
+</body>
+</html>

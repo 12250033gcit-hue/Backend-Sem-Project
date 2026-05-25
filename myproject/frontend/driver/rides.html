@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Rides – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+<div class="blob blob-4"></div>
+<nav id="nav"></nav>
+
+<div class="page">
+  <!-- Post Ride -->
+  <div class="panel">
+    <span class="panel-title">Post a New Ride</span>
+    <div class="form-grid">
+      <div class="field">
+        <label>Pickup Location</label>
+        <select id="c_pickup">
+          <option value="">— Select pickup —</option>
+          <option>College Gate</option>
+          <option>RUB Campus</option>
+          <option>Semtokha</option>
+          <option>Babesa</option>
+          <option>Simtokha Junction</option>
+          <option>Dechencholing</option>
+          <option>Mothithang</option>
+          <option>Taba</option>
+          <option>Langjophakha</option>
+          <option>Hejo</option>
+          <option>Pangri Zampa</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Destination</label>
+        <select id="c_dest">
+          <option value="">— Select destination —</option>
+          <option>Thimphu Town</option>
+          <option>Clock Tower Square</option>
+          <option>Norzin Lam</option>
+          <option>Changlimithang</option>
+          <option>Memorial Chorten</option>
+          <option>Centenary Farmers Market</option>
+          <option>Tashichho Dzong</option>
+          <option>Changzamtog</option>
+          <option>Olakha</option>
+          <option>Lungtenzampa</option>
+          <option>Phuentsholing</option>
+          <option>Paro</option>
+          <option>Punakha</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Departure Time</label>
+        <input type="time" id="c_time"/>
+      </div>
+      <div class="field">
+        <label>Seats Available</label>
+        <input type="number" id="c_seats" placeholder="e.g. 3" min="1" max="10"/>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="postRide()">🚗 Post Ride</button>
+    </div>
+  </div>
+
+  <!-- My Rides -->
+  <div class="section-header">
+    <div>
+      <h2>My Posted Rides</h2>
+      <p>Tap a status button to update the ride progress</p>
+    </div>
+    <button class="btn-ghost" onclick="loadRides()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div id="ridesList"></div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+requireDriver();
+buildNav('rides.html', 'driver');
+const user = getUser();
+
+function formatTime(t) {
+  if (!t) return '';
+  const [h, m] = t.split(':');
+  const hr = parseInt(h);
+  return `${hr > 12 ? hr-12 : hr || 12}:${m} ${hr >= 12 ? 'PM' : 'AM'}`;
+}
+
+async function postRide() {
+  const pickup = document.getElementById('c_pickup').value;
+  const dest   = document.getElementById('c_dest').value;
+  const time   = document.getElementById('c_time').value;
+  const seats  = parseInt(document.getElementById('c_seats').value) || 1;
+
+  if (!pickup || !dest || !time) { toast('Please select pickup, destination and time.', 'error'); return; }
+  if (pickup === dest) { toast('Pickup and destination cannot be the same.', 'error'); return; }
+
+  const { ok, data } = await api('POST', '/rides/add', {
+    driver_id: user.user_id, pickup, destination: dest,
+    time: formatTime(time), seats_available: seats, status: 'scheduled',
+  });
+
+  if (ok) {
+    toast('Ride posted successfully!', 'success');
+    document.getElementById('c_pickup').value = '';
+    document.getElementById('c_dest').value   = '';
+    document.getElementById('c_time').value   = '';
+    document.getElementById('c_seats').value  = '';
+    setTimeout(loadRides, 500);
+  } else {
+    toast(data.error || 'Failed to post ride.', 'error');
+  }
+}
+
+const STATUS_MAP = {
+  'scheduled':   { label:'Scheduled',   cls:'badge-scheduled' },
+  'on the way':  { label:'On the Way',  cls:'badge-onway' },
+  'arrived':     { label:'Arrived',     cls:'badge-onway' },
+  'in progress': { label:'In Progress', cls:'badge-onway' },
+  'completed':   { label:'Completed',   cls:'badge-completed' },
+};
+
+async function loadRides() {
+  const { ok, data } = await api('GET', '/rides', null);
+  if (!ok) { toast('Failed to load rides.', 'error'); return; }
+
+  const myRides = data.filter(r => r.driver_id === user.user_id);
+  const el = document.getElementById('ridesList');
+
+  if (myRides.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🚗</div><p>You haven't posted any rides yet.<br>Use the form above to get started!</p></div>`;
+    return;
+  }
+
+  el.innerHTML = myRides.map(ride => {
+    const s = STATUS_MAP[ride.status] || { label: ride.status, cls: 'badge-scheduled' };
+    const rideJson = JSON.stringify(ride).replace(/"/g, '&quot;');
+    return `
+    <div class="ride-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+        <div class="ride-route">${ride.pickup} <span class="route-arrow">→</span> ${ride.destination}</div>
+        <span class="badge ${s.cls}">${s.label}</span>
+      </div>
+      <div class="ride-meta">
+        <div class="meta-chip">🕐 ${ride.time}</div>
+        <div class="meta-chip">💺 ${ride.seats_available} seats left</div>
+        <div class="meta-chip">🪪 #${ride.ride_id}</div>
+      </div>
+      <div class="ride-divider"></div>
+      <div class="status-actions">
+        ${ride.status !== 'on the way'  ? `<button class="action-btn" onclick="setStatus(${ride.ride_id},'on the way','${rideJson}')">🚦 On the Way</button>` : ''}
+        ${ride.status !== 'arrived'     ? `<button class="action-btn" onclick="setStatus(${ride.ride_id},'arrived','${rideJson}')">📍 Arrived</button>` : ''}
+        ${ride.status !== 'in progress' ? `<button class="action-btn" onclick="setStatus(${ride.ride_id},'in progress','${rideJson}')">▶ In Progress</button>` : ''}
+        ${ride.status !== 'completed'   ? `<button class="action-btn complete" onclick="setStatus(${ride.ride_id},'completed','${rideJson}')">✓ Complete</button>` : ''}
+        <button class="action-btn danger" onclick="deleteRide(${ride.ride_id})">🗑 Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function setStatus(id, status, rideJson) {
+  const ride = JSON.parse(rideJson.replace(/&quot;/g, '"'));
+  const { ok } = await api('PUT', `/rides/${id}`, {
+    pickup: ride.pickup, destination: ride.destination,
+    time: ride.time, seats_available: ride.seats_available, status,
+  });
+  if (ok) { toast(`Ride marked as "${status}"`, 'success'); loadRides(); }
+  else toast('Failed to update status.', 'error');
+}
+
+async function deleteRide(id) {
+  if (!confirm('Delete this ride? Passengers with bookings will be notified.')) return;
+  const { ok } = await api('DELETE', `/rides/${id}`, null);
+  if (ok) { toast('Ride deleted.', 'info'); loadRides(); }
+  else toast('Failed to delete ride.', 'error');
+}
+
+loadRides();
+</script>
+</body>
+</html>

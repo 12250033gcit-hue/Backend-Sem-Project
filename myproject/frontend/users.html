@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users – RideShare</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav id="nav"></nav>
+
+<div class="container">
+  <h1>👤 Users</h1>
+
+  <!-- Add User -->
+  <div class="card">
+    <h2>Add New User</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" id="c_name" placeholder="e.g. Tenzin Dorji" />
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="c_email" placeholder="tenzin@example.com" />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="c_password" placeholder="••••••••" />
+      </div>
+      <div class="field">
+        <label>Role</label>
+        <select id="c_role">
+          <option value="">— Select —</option>
+          <option value="passenger">Passenger</option>
+          <option value="driver">Driver</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="createUser()">Create User</button>
+    </div>
+    <div id="createRes" class="response-box"></div>
+  </div>
+
+  <!-- List All Users -->
+  <div class="card">
+    <h2>List All Users</h2>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="listUsers()">Fetch All Users</button>
+    </div>
+    <div id="listRes" class="response-box"></div>
+  </div>
+
+  <!-- Get User -->
+  <div class="card">
+    <h2>Get User by ID</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>User ID</label>
+        <input type="number" id="g_id" placeholder="e.g. 1" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="getUser_()">Fetch User</button>
+    </div>
+    <div id="getRes" class="response-box"></div>
+  </div>
+
+  <!-- Update User -->
+  <div class="card">
+    <h2>Update User</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>User ID (to update)</label>
+        <input type="number" id="u_id" placeholder="e.g. 1" />
+      </div>
+      <div class="field">
+        <label>New Name</label>
+        <input type="text" id="u_name" placeholder="New name" />
+      </div>
+      <div class="field">
+        <label>New Email</label>
+        <input type="email" id="u_email" placeholder="new@example.com" />
+      </div>
+      <div class="field">
+        <label>New Role</label>
+        <select id="u_role">
+          <option value="">— Select —</option>
+          <option value="passenger">Passenger</option>
+          <option value="driver">Driver</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-success" onclick="updateUser()">Update User</button>
+    </div>
+    <div id="updateRes" class="response-box"></div>
+  </div>
+
+  <!-- Delete User -->
+  <div class="card">
+    <h2>Delete User</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>User ID</label>
+        <input type="number" id="d_id" placeholder="e.g. 1" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-danger" onclick="deleteUser()">Delete User</button>
+    </div>
+    <div id="deleteRes" class="response-box"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="users.js"></script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Rate Driver – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="blob blob-1"></div><div class="blob blob-2"></div>
+<div class="blob blob-3"></div><div class="blob blob-4"></div>
+<nav id="nav"></nav>
+<div class="page">
+  <div class="section-header">
+    <div><h2>Rate Your Driver</h2><p>Only available after your ride is completed</p></div>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+requirePassenger();
+buildNav('ratings.html', 'passenger');
+const user = getUser();
+
+async function load() {
+  const [bRes, rRes, ratRes] = await Promise.all([
+    api('GET','/bookings',null),
+    api('GET','/rides',null),
+    api('GET','/ratings',null),
+  ]);
+  if (!bRes.ok) return;
+
+  const rideMap = rRes.ok ? Object.fromEntries(rRes.data.map(r=>[r.ride_id,r])) : {};
+
+  const rated = new Set(
+    ratRes.ok
+      ? ratRes.data
+          .filter(r => String(r.reviewer_id) === String(user.user_id))
+          .map(r => r.ride_id)
+      : []
+  );
+
+  const done = bRes.data.filter(b =>
+    String(b.passenger_id) === String(user.user_id) &&
+    (rideMap[b.ride_id] && rideMap[b.ride_id].status === 'completed')
+  );
+
+  const driverIds = [...new Set(done.map(b => rideMap[b.ride_id]?.driver_id).filter(Boolean))];
+  const driverNames = {};
+  await Promise.all(driverIds.map(async id => {
+    const { ok, data } = await api('GET', `/users/${id}`, null);
+    if (ok) driverNames[id] = data.name;
+  }));
+
+  const el = document.getElementById('list');
+  if (done.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">⭐</div><p>No completed rides to rate yet.<br>Once your ride finishes, rate your driver here!</p></div>`;
+    return;
+  }
+
+  el.innerHTML = done.map(b => {
+    const ride    = rideMap[b.ride_id] || {};
+    const isRated = rated.has(b.ride_id);
+    const dName   = driverNames[ride.driver_id] || `Driver #${ride.driver_id}`;
+    return `
+    <div class="ride-card" id="card_${b.ride_id}">
+      <div class="ride-route" style="margin-bottom:10px;">${ride.pickup||'?'} <span class="route-arrow">→</span> ${ride.destination||'?'}</div>
+      <div class="ride-meta" style="margin-bottom:14px;">
+        <div class="meta-chip">🕐 ${ride.time||'-'}</div>
+        <div class="meta-chip">🚗 ${dName}</div>
+      </div>
+      ${isRated
+        ? `<span class="badge badge-confirmed">✓ You rated this driver</span>`
+        : `
+        <div style="font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;">YOUR RATING</div>
+        <div class="star-row" id="stars_${b.ride_id}" data-rating="0">
+          <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Comment (optional)</label>
+          <input id="comment_${b.ride_id}" placeholder="How was your experience?"/>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn-primary" data-action="submit-rating" data-ride-id="${b.ride_id}" data-driver-id="${ride.driver_id}">Submit Rating</button>
+        </div>
+        `}
+    </div>`;
+  }).join('');
+
+  // Wire stars
+  done.forEach(b => {
+    if (rated.has(b.ride_id)) return;
+    const row = document.getElementById(`stars_${b.ride_id}`);
+    if (!row) return;
+    row.querySelectorAll('span').forEach(s => {
+      s.addEventListener('mouseenter', () => {
+        row.querySelectorAll('span').forEach(x => x.classList.toggle('lit', parseInt(x.dataset.v) <= parseInt(s.dataset.v)));
+      });
+      s.addEventListener('mouseleave', () => {
+        const chosen = parseInt(row.dataset.rating);
+        row.querySelectorAll('span').forEach(x => x.classList.toggle('lit', parseInt(x.dataset.v) <= chosen));
+      });
+      s.addEventListener('click', () => {
+        row.dataset.rating = parseInt(s.dataset.v);
+        row.querySelectorAll('span').forEach(x => x.classList.toggle('lit', parseInt(x.dataset.v) <= parseInt(s.dataset.v)));
+      });
+    });
+  });
+
+  // Wire submit buttons
+  el.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-action="submit-rating"]');
+    if (!btn) return;
+    submitRating(btn.dataset.rideId, btn.dataset.driverId);
+  });
+}
+
+async function submitRating(rideId, driverId) {
+  const row     = document.getElementById(`stars_${rideId}`);
+  const rating  = parseInt(row.dataset.rating || 0);
+  const comment = document.getElementById(`comment_${rideId}`).value.trim();
+  if (!rating) { toast('Please select a star rating first.', 'error'); return; }
+  const { ok } = await api('POST', '/ratings/add', {
+    ride_id: parseInt(rideId),  // FIX: was rideId (string), Go needs int
+    reviewer_id: String(user.user_id),
+    reviewee_id: String(driverId),
+    rating,
+    comment,
+  });
+  if (ok) { toast('Rating submitted! Thank you for your feedback.', 'success'); load(); }
+  else toast('Failed to submit rating.', 'error');
+}
+
+load();
+</script>
+</body>
+</html>

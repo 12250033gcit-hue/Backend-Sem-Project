@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="login-bg">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="wheel-icon-lg">
+        <svg viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="16" r="10.5" stroke="rgba(255,255,255,.9)" stroke-width="1.8" fill="none"/>
+          <circle cx="16" cy="16" r="2.5" fill="white"/>
+          <line x1="16" y1="5.5" x2="16" y2="26.5" stroke="rgba(255,255,255,.65)" stroke-width="1.4"/>
+          <line x1="5.5" y1="16" x2="26.5" y2="16" stroke="rgba(255,255,255,.65)" stroke-width="1.4"/>
+          <line x1="8.7" y1="8.7" x2="23.3" y2="23.3" stroke="rgba(255,255,255,.65)" stroke-width="1.4"/>
+          <line x1="23.3" y1="8.7" x2="8.7" y2="23.3" stroke="rgba(255,255,255,.65)" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <h1>Ride<span>Share</span></h1>
+      <p>Share the ride, share the cost</p>
+    </div>
+    <form autocomplete="off">
+      <input type="text" style="display:none"/>
+      <input type="password" style="display:none"/>
+      <div class="field"><label>Email Address</label><input type="text" id="email" autocomplete="new-password" placeholder="you@college.edu"/></div>
+      <div class="field"><label>Password</label><input type="password" id="password" autocomplete="new-password" placeholder="••••••••"/></div>
+    </form>
+    <div class="login-err" id="loginErr"></div>
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">Sign In</button>
+    <div class="divider">or</div>
+    <div class="login-footer">New to RideShare? <a href="register.html">Create an account</a></div>
+  </div>
+</div>
+<script>
+const API = 'http://localhost:8080';
+const existing = sessionStorage.getItem('sw_user');
+if (existing) {
+  const u = JSON.parse(existing);
+  window.location.href = u.role === 'driver' ? 'driver/rides.html' : 'passenger/home.html';
+}
+function showErr(msg) { const el=document.getElementById('loginErr'); el.textContent=msg; el.classList.add('show'); }
+async function doLogin() {
+  document.getElementById('loginErr').classList.remove('show');
+  const email    = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const btn      = document.getElementById('loginBtn');
+  if (!email || !password) { showErr('Please enter your email and password.'); return; }
+  btn.textContent = 'Signing in…'; btn.disabled = true;
+  try {
+    const res  = await fetch(API+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+    const data = await res.json();
+    if (res.ok) {
+      sessionStorage.setItem('sw_user', JSON.stringify(data));
+      window.location.href = data.role==='driver' ? 'driver/rides.html' : 'passenger/home.html';
+    } else {
+      showErr(data.error || 'Incorrect email or password.');
+      btn.textContent='Sign In'; btn.disabled=false;
+    }
+  } catch(e) {
+    showErr('Cannot connect to server. Make sure the backend is running.');
+    btn.textContent='Sign In'; btn.disabled=false;
+  }
+}
+document.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+</script>
+</body>
+</html>

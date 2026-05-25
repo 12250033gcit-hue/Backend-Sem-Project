@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rides – Share Wheel</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .ride-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .ride-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .ride-route { font-size: 1.1rem; font-weight: 600; color: #1e293b; }
+    .ride-badge { padding: 4px 12px; border-radius: 20px; font-size: .75rem; font-weight: 600; text-transform: uppercase; }
+    .badge-scheduled { background: #dbeafe; color: #1d4ed8; }
+    .badge-completed { background: #dcfce7; color: #16a34a; }
+    .badge-on-the-way, .badge-arrived, .badge-in-progress { background: #fef9c3; color: #b45309; }
+    .ride-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .ride-detail-item { font-size: .85rem; color: #64748b; }
+    .ride-detail-item span { display: block; font-weight: 600; color: #1e293b; font-size: .95rem; }
+    .book-btn { background: #2563eb; color: #fff; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-size: .95rem; font-weight: 600; transition: background .2s; }
+    .book-btn:hover { background: #1d4ed8; }
+    .book-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .seats-full { color: #ef4444; font-weight: 600; font-size: .85rem; }
+    /* Modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 16px; padding: 32px; max-width: 420px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+    .modal h3 { margin: 0 0 20px; font-size: 1.2rem; color: #1e293b; }
+    .modal .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: .9rem; }
+    .modal .info-row:last-of-type { border-bottom: none; }
+    .modal .info-label { color: #64748b; }
+    .modal .info-value { font-weight: 600; color: #1e293b; }
+    .modal .seats-input { margin: 16px 0; }
+    .modal .seats-input label { display: block; margin-bottom: 6px; font-size: .9rem; color: #374151; font-weight: 500; }
+    .modal .seats-input input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+    .modal-btns { display: flex; gap: 12px; margin-top: 20px; }
+    .modal-btns button { flex: 1; padding: 12px; border-radius: 8px; border: none; font-size: .95rem; font-weight: 600; cursor: pointer; }
+    .btn-cancel-modal { background: #f1f5f9; color: #64748b; }
+    .btn-confirm { background: #2563eb; color: #fff; }
+    .btn-confirm:hover { background: #1d4ed8; }
+    .driver-section { background: #f8fafc; border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    .status-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .status-btn { padding: 7px 14px; border-radius: 8px; border: none; font-size: .82rem; font-weight: 600; cursor: pointer; }
+    .s-onway { background: #fef9c3; color: #b45309; }
+    .s-arrived { background: #fed7aa; color: #c2410c; }
+    .s-inprogress { background: #ddd6fe; color: #5b21b6; }
+    .s-completed { background: #dcfce7; color: #16a34a; }
+    #bookingMsg { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: .9rem; display: none; }
+    #bookingMsg.success { background: #dcfce7; color: #16a34a; display: block; }
+    #bookingMsg.error { background: #fee2e2; color: #dc2626; display: block; }
+  </style>
+</head>
+<body>
+<nav id="nav"></nav>
+<div class="container">
+
+  <!-- DRIVER: Post a Ride -->
+  <div id="driverSection" class="driver-section" style="display:none;">
+    <h2>🚗 Post a New Ride</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Pickup Location</label>
+        <input type="text" id="c_pickup" placeholder="e.g. College Gate" />
+      </div>
+      <div class="field">
+        <label>Destination</label>
+        <input type="text" id="c_destination" placeholder="e.g. Thimphu Town" />
+      </div>
+      <div class="field">
+        <label>Departure Time</label>
+        <input type="text" id="c_time" placeholder="e.g. 4:00 PM" />
+      </div>
+      <div class="field">
+        <label>Seats Available</label>
+        <input type="number" id="c_seats" placeholder="e.g. 3" min="1" />
+      </div>
+      <div class="field">
+        <label>Price per Seat (Nu.)</label>
+        <input type="number" id="c_price" placeholder="e.g. 50" min="0" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="createRide()">Post Ride</button>
+    </div>
+    <div id="createRes" class="response-box"></div>
+  </div>
+
+  <!-- ALL RIDES LIST -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;">🔍 Available Rides</h2>
+      <button class="btn-outline" onclick="loadRides()">Refresh</button>
+    </div>
+    <div id="ridesList"></div>
+  </div>
+
+</div>
+
+<!-- BOOK RIDE MODAL -->
+<div class="modal-overlay" id="bookModal">
+  <div class="modal">
+    <h3>📋 Confirm Booking</h3>
+    <div class="info-row"><span class="info-label">Passenger</span><span class="info-value" id="m_passenger"></span></div>
+    <div class="info-row"><span class="info-label">From</span><span class="info-value" id="m_pickup"></span></div>
+    <div class="info-row"><span class="info-label">To</span><span class="info-value" id="m_destination"></span></div>
+    <div class="info-row"><span class="info-label">Time</span><span class="info-value" id="m_time"></span></div>
+    <div class="info-row"><span class="info-label">Price per Seat</span><span class="info-value" id="m_price"></span></div>
+    <div class="info-row"><span class="info-label">Seats Available</span><span class="info-value" id="m_seats"></span></div>
+    <div class="seats-input">
+      <label>How many seats do you want to book?</label>
+      <input type="number" id="m_seats_book" value="1" min="1" />
+    </div>
+    <div id="bookingMsg"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel-modal" onclick="closeModal()">Cancel</button>
+      <button class="btn-confirm" onclick="confirmBooking()">Confirm Booking</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireLogin();
+buildNav('rides.html');
+
+const user = getUser();
+let selectedRide = null;
+
+// Show driver section only for drivers
+if (user && user.role === 'driver') {
+  document.getElementById('driverSection').style.display = 'block';
+}
+
+async function createRide() {
+  const pickup  = document.getElementById('c_pickup').value.trim();
+  const dest    = document.getElementById('c_destination').value.trim();
+  const time    = document.getElementById('c_time').value.trim();
+  const seats   = parseInt(document.getElementById('c_seats').value) || 1;
+  const price   = parseFloat(document.getElementById('c_price').value) || 0;
+
+  if (!pickup || !dest || !time) {
+    showResponse('createRes', { error: 'Pickup, destination and time are required' }, true);
+    return;
+  }
+
+  const { ok } = await apiCall('POST', '/rides/add', {
+    driver_id:       user.user_id,
+    pickup, destination: dest,
+    time, seats_available: seats,
+    price_per_seat: price,
+    status: 'scheduled',
+  }, 'createRes');
+
+  if (ok) {
+    document.getElementById('c_pickup').value = '';
+    document.getElementById('c_destination').value = '';
+    document.getElementById('c_time').value = '';
+    document.getElementById('c_seats').value = '';
+    document.getElementById('c_price').value = '';
+    setTimeout(loadRides, 500);
+  }
+}
+
+async function loadRides() {
+  const { ok, data } = await apiCall('GET', '/rides', null, null);
+  if (!ok) return;
+
+  const container = document.getElementById('ridesList');
+  if (!data || data.length === 0) {
+    container.innerHTML = '<p style="color:#64748b;text-align:center;padding:20px;">No rides available at the moment.</p>';
+    return;
+  }
+
+  container.innerHTML = data.map(ride => {
+    const badgeClass = 'badge-' + ride.status.replace(/ /g, '-');
+    const isFull = ride.seats_available === 0;
+    const isDriver = user.role === 'driver';
+    const isMyRide = ride.driver_id === user.user_id;
+
+    let actionHTML = '';
+    if (isMyRide) {
+      // Driver sees status update buttons for their own rides
+      actionHTML = `
+        <div class="status-btns">
+          <button class="status-btn s-onway" onclick="updateStatus(${ride.ride_id}, 'on the way', this)">On the Way</button>
+          <button class="status-btn s-arrived" onclick="updateStatus(${ride.ride_id}, 'arrived', this)">Arrived</button>
+          <button class="status-btn s-inprogress" onclick="updateStatus(${ride.ride_id}, 'in progress', this)">In Progress</button>
+          <button class="status-btn s-completed" onclick="updateStatus(${ride.ride_id}, 'completed', this)">Completed</button>
+          <button class="status-btn" style="background:#fee2e2;color:#dc2626;" onclick="deleteRide(${ride.ride_id})">Delete</button>
+        </div>`;
+    } else if (!isDriver) {
+      // Passenger sees Book button
+      actionHTML = isFull
+        ? '<span class="seats-full">❌ Fully Booked</span>'
+        : `<button class="book-btn" onclick="openBookModal(${JSON.stringify(ride).replace(/"/g, '&quot;')})">Book This Ride</button>`;
+    }
+
+    return `
+      <div class="ride-card">
+        <div class="ride-header">
+          <div class="ride-route">📍 ${ride.pickup} → ${ride.destination}</div>
+          <span class="ride-badge ${badgeClass}">${ride.status}</span>
+        </div>
+        <div class="ride-details">
+          <div class="ride-detail-item">🕐 Time<span>${ride.time}</span></div>
+          <div class="ride-detail-item">💺 Seats<span>${ride.seats_available} available</span></div>
+          <div class="ride-detail-item">💰 Price<span>Nu. ${ride.price_per_seat} / seat</span></div>
+          <div class="ride-detail-item">🚗 Ride ID<span>#${ride.ride_id}</span></div>
+        </div>
+        ${actionHTML}
+      </div>`;
+  }).join('');
+}
+
+function openBookModal(ride) {
+  selectedRide = ride;
+  document.getElementById('m_passenger').textContent = user.name;
+  document.getElementById('m_pickup').textContent = ride.pickup;
+  document.getElementById('m_destination').textContent = ride.destination;
+  document.getElementById('m_time').textContent = ride.time;
+  document.getElementById('m_price').textContent = 'Nu. ' + ride.price_per_seat + ' per seat';
+  document.getElementById('m_seats').textContent = ride.seats_available;
+  document.getElementById('m_seats_book').value = 1;
+  document.getElementById('m_seats_book').max = ride.seats_available;
+  document.getElementById('bookingMsg').className = '';
+  document.getElementById('bookingMsg').textContent = '';
+  document.getElementById('bookModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('bookModal').classList.remove('open');
+  selectedRide = null;
+}
+
+async function confirmBooking() {
+  const seats = parseInt(document.getElementById('m_seats_book').value) || 1;
+  const msgEl = document.getElementById('bookingMsg');
+
+  const { ok, data } = await apiCall('POST', '/bookings/add', {
+    ride_id:      selectedRide.ride_id,
+    passenger_id: user.user_id,
+    seats_booked: seats,
+  }, null);
+
+  if (ok) {
+    msgEl.className = 'success';
+    msgEl.textContent = `✅ Booking confirmed! Booking ID: #${data.booking_id}. Pay Nu. ${seats * selectedRide.price_per_seat} to the driver in cash.`;
+    setTimeout(() => { closeModal(); loadRides(); }, 2500);
+  } else {
+    msgEl.className = 'error';
+    msgEl.textContent = '❌ ' + (data.error || 'Booking failed');
+  }
+}
+
+async function updateStatus(rideId, status, btn) {
+  // Get current ride info first
+  const { ok: rok, data: ride } = await apiCall('GET', `/rides/${rideId}`, null, null);
+  if (!rok) return;
+
+  const { ok } = await apiCall('PUT', `/rides/${rideId}`, {
+    pickup: ride.pickup,
+    destination: ride.destination,
+    time: ride.time,
+    seats_available: ride.seats_available,
+    price_per_seat: ride.price_per_seat,
+    status: status,
+  }, null);
+
+  if (ok) {
+    btn.textContent = '✓ ' + btn.textContent;
+    btn.disabled = true;
+    setTimeout(loadRides, 800);
+  }
+}
+
+async function deleteRide(rideId) {
+  if (!confirm('Are you sure you want to delete this ride?')) return;
+  const { ok } = await apiCall('DELETE', `/rides/${rideId}`, null, null);
+  if (ok) loadRides();
+}
+
+// Load rides on page load
+loadRides();
+</script>
+</body>
+</html>

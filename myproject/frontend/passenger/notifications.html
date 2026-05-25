@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Notifications – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="blob blob-1"></div><div class="blob blob-2"></div>
+<div class="blob blob-3"></div><div class="blob blob-4"></div>
+<nav id="nav"></nav>
+<div class="page">
+  <div class="section-header">
+    <div><h2>Notifications</h2><p>Your latest updates</p></div>
+    <button class="btn-ghost" onclick="markAll()">✓ Mark all read</button>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+requirePassenger();
+buildNav('notifications.html', 'passenger');
+const user = getUser();
+
+async function load() {
+  const { ok, data } = await api('GET', `/notifications?user_id=${user.user_id}`, null);
+  if (!ok) return;
+  const el = document.getElementById('list');
+  if (!data || data.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🔔</div><p>You're all caught up!<br>No new notifications.</p></div>`;
+    return;
+  }
+  el.innerHTML = data.map(n => `
+    <div class="notif-item ${n.is_read ? 'read' : 'unread'}">
+      <div class="notif-dot"></div>
+      <div class="notif-msg">${n.message}</div>
+      <div class="notif-actions">
+        ${!n.is_read ? `<button class="notif-mark-btn" onclick="markOne(${n.notification_id})">Mark read</button>` : ''}
+        <button class="notif-del-btn" onclick="deleteOne(${n.notification_id})">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+async function markOne(id) {
+  await api('PUT', `/notifications/${id}`, {});
+  load(); buildNav('notifications.html', 'passenger');
+}
+async function deleteOne(id) {
+  const { ok } = await api('DELETE', `/notifications/${id}`, null);
+  if (ok) { toast('Notification deleted.', 'info'); load(); buildNav('notifications.html', 'passenger'); }
+}
+async function markAll() {
+  const { ok, data } = await api('GET', `/notifications?user_id=${user.user_id}`, null);
+  if (!ok || !data) return;
+  await Promise.all(data.filter(n => !n.is_read).map(n => api('PUT', `/notifications/${n.notification_id}`, {})));
+  toast('All notifications marked as read.', 'success');
+  load(); buildNav('notifications.html', 'passenger');
+}
+
+load();
+</script>
+</body>
+</html>

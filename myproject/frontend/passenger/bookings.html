@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Bookings – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="blob blob-1"></div><div class="blob blob-2"></div>
+<div class="blob blob-3"></div><div class="blob blob-4"></div>
+<nav id="nav"></nav>
+<div class="page">
+  <div class="section-header">
+    <div><h2>My Bookings</h2><p>Track your upcoming and past rides</p></div>
+    <button class="btn-ghost" onclick="load()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+requirePassenger();
+buildNav('bookings.html', 'passenger');
+const user = getUser();
+
+const STATUS_CLS = { confirmed:'badge-confirmed', cancelled:'badge-cancelled', completed:'badge-completed', 'in progress':'badge-onway' };
+
+async function load() {
+  const [r1, r2] = await Promise.all([api('GET','/bookings',null), api('GET','/rides',null)]);
+  if (!r1.ok) { toast('Failed to load bookings.', 'error'); return; }
+
+  const mine    = r1.data.filter(b => b.passenger_id === user.user_id);
+  const rideMap = r2.ok ? Object.fromEntries(r2.data.map(r => [r.ride_id, r])) : {};
+  const el      = document.getElementById('list');
+
+  if (mine.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><p>No bookings yet.<br><a href="home.html">Find a ride</a> to get started!</p></div>`;
+    return;
+  }
+
+  el.innerHTML = mine.map(b => {
+    const ride      = rideMap[b.ride_id] || {};
+    const cls       = STATUS_CLS[b.status] || 'badge-scheduled';
+    const canCancel = b.status === 'confirmed';
+    return `
+    <div class="ride-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+        <div class="ride-route">${ride.pickup||'?'} <span class="route-arrow">→</span> ${ride.destination||'?'}</div>
+        <span class="badge ${cls}">${b.status}</span>
+      </div>
+      <div class="ride-meta">
+        <div class="meta-chip">📋 #${b.booking_id}</div>
+        <div class="meta-chip">🕐 ${ride.time||'-'}</div>
+        <div class="meta-chip">💺 ${b.seats_booked} seat${b.seats_booked>1?'s':''}</div>
+        <div class="meta-chip">🚗 Ride: ${ride.status||'-'}</div>
+      </div>
+      ${canCancel ? `
+      <div class="ride-divider"></div>
+      <button class="action-btn danger" onclick="cancel(${b.booking_id})">✕ Cancel Booking</button>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function cancel(id) {
+  if (!confirm('Are you sure you want to cancel this booking?')) return;
+  const { ok } = await api('PUT', `/bookings/${id}`, { status: 'cancelled' });
+  if (ok) { toast('Booking cancelled. Your seat has been released.', 'info'); load(); }
+  else toast('Failed to cancel booking.', 'error');
+}
+
+load();
+</script>
+</body>
+</html>

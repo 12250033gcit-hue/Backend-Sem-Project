@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bookings – RideShare</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="blob blob-1"></div><div class="blob blob-2"></div>
+<div class="blob blob-3"></div><div class="blob blob-4"></div>
+<nav id="nav"></nav>
+<div class="page">
+  <div class="section-header">
+    <div><h2>Passenger Bookings</h2><p>People who booked seats on your rides</p></div>
+    <button class="btn-ghost" onclick="load()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      Refresh
+    </button>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+requireDriver();
+buildNav('bookings.html', 'driver');
+const user = getUser();
+
+async function load() {
+  const [r1, r2] = await Promise.all([api('GET','/rides',null), api('GET','/bookings',null)]);
+  if (!r1.ok || !r2.ok) { toast('Failed to load data.', 'error'); return; }
+
+  const myRideIds = r1.data.filter(r => r.driver_id === user.user_id).map(r => r.ride_id);
+  const rideMap   = Object.fromEntries(r1.data.map(r => [r.ride_id, r]));
+  const myBookings = r2.data.filter(b => myRideIds.includes(b.ride_id));
+  const el = document.getElementById('list');
+
+  if (myBookings.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><p>No passengers have booked your rides yet.<br>Post a ride and wait for passengers!</p></div>`;
+    return;
+  }
+
+  const STATUS_CLS = { confirmed:'badge-confirmed', cancelled:'badge-cancelled', completed:'badge-completed', 'in progress':'badge-onway' };
+
+  el.innerHTML = myBookings.map(b => {
+    const ride = rideMap[b.ride_id] || {};
+    const cls  = STATUS_CLS[b.status] || 'badge-scheduled';
+    return `
+    <div class="ride-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <div class="ride-route">${ride.pickup||'?'} <span class="route-arrow">→</span> ${ride.destination||'?'}</div>
+        <span class="badge ${cls}">${b.status}</span>
+      </div>
+      <div class="ride-meta">
+        <div class="meta-chip">📋 Booking #${b.booking_id}</div>
+        <div class="meta-chip">👤 Passenger: ${b.passenger_id}</div>
+        <div class="meta-chip">💺 ${b.seats_booked} seat${b.seats_booked>1?'s':''}</div>
+        <div class="meta-chip">🕐 ${ride.time||'-'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+load();
+</script>
+</body>
+</html>

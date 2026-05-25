@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Bookings – Share Wheel</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .booking-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .booking-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .booking-id { font-size: .85rem; color: #64748b; }
+    .booking-badge { padding: 4px 12px; border-radius: 20px; font-size: .75rem; font-weight: 600; text-transform: uppercase; }
+    .badge-confirmed { background: #dcfce7; color: #16a34a; }
+    .badge-cancelled { background: #fee2e2; color: #dc2626; }
+    .badge-completed { background: #dbeafe; color: #1d4ed8; }
+    .badge-in-progress { background: #fef9c3; color: #b45309; }
+    .booking-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .booking-detail-item { font-size: .85rem; color: #64748b; }
+    .booking-detail-item span { display: block; font-weight: 600; color: #1e293b; font-size: .95rem; }
+    .cancel-btn { background: #fee2e2; color: #dc2626; border: none; padding: 8px 20px; border-radius: 8px; cursor: pointer; font-size: .85rem; font-weight: 600; }
+    .cancel-btn:hover { background: #fecaca; }
+    .empty-state { text-align: center; padding: 40px; color: #94a3b8; }
+    .driver-bookings-title { font-size: 1rem; color: #64748b; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+<nav id="nav"></nav>
+<div class="container">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;" id="pageTitle">📋 My Bookings</h2>
+      <button class="btn-outline" onclick="loadBookings()">Refresh</button>
+    </div>
+    <div id="bookingsList"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireLogin();
+buildNav('bookings.html');
+const user = getUser();
+
+if (user.role === 'driver') {
+  document.getElementById('pageTitle').textContent = '📋 Bookings on My Rides';
+}
+
+async function loadBookings() {
+  const { ok, data } = await apiCall('GET', '/bookings', null, null);
+  if (!ok) return;
+
+  const container = document.getElementById('bookingsList');
+
+  // Filter bookings based on role
+  let myBookings = [];
+  if (user.role === 'passenger') {
+    myBookings = data.filter(b => b.passenger_id === user.user_id);
+  } else if (user.role === 'driver') {
+    // Get driver's ride IDs first
+    const { ok: rok, data: rides } = await apiCall('GET', '/rides', null, null);
+    if (rok) {
+      const myRideIds = rides.filter(r => r.driver_id === user.user_id).map(r => r.ride_id);
+      myBookings = data.filter(b => myRideIds.includes(b.ride_id));
+    }
+  }
+
+  if (myBookings.length === 0) {
+    container.innerHTML = '<div class="empty-state">📭 No bookings found.</div>';
+    return;
+  }
+
+  // Get ride details for each booking
+  const rideCache = {};
+  const rideRes = await apiCall('GET', '/rides', null, null);
+  if (rideRes.ok) {
+    rideRes.data.forEach(r => rideCache[r.ride_id] = r);
+  }
+
+  container.innerHTML = myBookings.map(b => {
+    const ride = rideCache[b.ride_id] || {};
+    const badgeClass = 'badge-' + b.status.replace(/ /g, '-');
+    const totalCost = (ride.price_per_seat || 0) * b.seats_booked;
+    const canCancel = b.status === 'confirmed' && user.role === 'passenger';
+
+    return `
+      <div class="booking-card">
+        <div class="booking-header">
+          <span class="booking-id">Booking #${b.booking_id} · Ride #${b.ride_id}</span>
+          <span class="booking-badge ${badgeClass}">${b.status}</span>
+        </div>
+        <div class="booking-details">
+          <div class="booking-detail-item">📍 From<span>${ride.pickup || '-'}</span></div>
+          <div class="booking-detail-item">📍 To<span>${ride.destination || '-'}</span></div>
+          <div class="booking-detail-item">🕐 Time<span>${ride.time || '-'}</span></div>
+          <div class="booking-detail-item">💺 Seats<span>${b.seats_booked}</span></div>
+          <div class="booking-detail-item">💰 Total<span>Nu. ${totalCost}</span></div>
+          ${user.role === 'driver' ? `<div class="booking-detail-item">👤 Passenger ID<span>${b.passenger_id}</span></div>` : ''}
+        </div>
+        ${canCancel ? `<button class="cancel-btn" onclick="cancelBooking(${b.booking_id})">❌ Cancel Booking</button>` : ''}
+      </div>`;
+  }).join('');
+}
+
+async function cancelBooking(id) {
+  if (!confirm('Are you sure you want to cancel this booking?')) return;
+  const { ok } = await apiCall('PUT', `/bookings/${id}`, { status: 'cancelled' }, null);
+  if (ok) loadBookings();
+}
+
+loadBookings();
+</script>
+</body>
+</html>

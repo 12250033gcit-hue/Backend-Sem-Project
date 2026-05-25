@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ratings – RideShare</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<nav id="nav"></nav>
+
+<div class="container">
+  <h1>⭐ Ratings</h1>
+
+  <!-- Add Rating -->
+  <div class="card">
+    <h2>Submit Rating</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Ride ID</label>
+        <input type="number" id="c_ride_id" placeholder="e.g. 1001" />
+      </div>
+      <div class="field">
+        <label>Reviewer ID</label>
+        <input type="number" id="c_reviewer_id" placeholder="Your user ID" />
+      </div>
+      <div class="field">
+        <label>Reviewee ID</label>
+        <input type="number" id="c_reviewee_id" placeholder="User being rated" />
+      </div>
+      <div class="field">
+        <label>Star Rating</label>
+        <div class="stars" id="starPicker">
+          <span data-v="1">★</span>
+          <span data-v="2">★</span>
+          <span data-v="3">★</span>
+          <span data-v="4">★</span>
+          <span data-v="5">★</span>
+        </div>
+        <input type="hidden" id="c_rating" value="0" />
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Comment (optional)</label>
+        <input type="text" id="c_comment" placeholder="Great driver!" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="createRating()">Submit Rating</button>
+    </div>
+    <div id="createRes" class="response-box"></div>
+  </div>
+
+  <!-- List All Ratings -->
+  <div class="card">
+    <h2>List All Ratings</h2>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="listRatings()">Fetch All Ratings</button>
+    </div>
+    <div id="listRes" class="response-box"></div>
+  </div>
+
+  <!-- Get Rating -->
+  <div class="card">
+    <h2>Get Rating by ID</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Rating ID</label>
+        <input type="number" id="g_id" placeholder="e.g. 10001" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="getRating()">Fetch Rating</button>
+    </div>
+    <div id="getRes" class="response-box"></div>
+  </div>
+
+  <!-- Update Rating -->
+  <div class="card">
+    <h2>Update Rating</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Rating ID (to update)</label>
+        <input type="number" id="u_id" placeholder="e.g. 10001" />
+      </div>
+      <div class="field">
+        <label>Ride ID</label>
+        <input type="number" id="u_ride_id" placeholder="e.g. 1001" />
+      </div>
+      <div class="field">
+        <label>Reviewer ID</label>
+        <input type="number" id="u_reviewer_id" placeholder="e.g. 1" />
+      </div>
+      <div class="field">
+        <label>Reviewee ID</label>
+        <input type="number" id="u_reviewee_id" placeholder="e.g. 2" />
+      </div>
+      <div class="field">
+        <label>New Star Rating</label>
+        <div class="stars" id="starPickerU">
+          <span data-v="1">★</span>
+          <span data-v="2">★</span>
+          <span data-v="3">★</span>
+          <span data-v="4">★</span>
+          <span data-v="5">★</span>
+        </div>
+        <input type="hidden" id="u_rating" value="0" />
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Comment</label>
+        <input type="text" id="u_comment" placeholder="Updated comment" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-success" onclick="updateRating()">Update Rating</button>
+    </div>
+    <div id="updateRes" class="response-box"></div>
+  </div>
+
+  <!-- Delete Rating -->
+  <div class="card">
+    <h2>Delete Rating</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Rating ID</label>
+        <input type="number" id="d_id" placeholder="e.g. 10001" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-danger" onclick="deleteRating()">Delete Rating</button>
+    </div>
+    <div id="deleteRes" class="response-box"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="ratings.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifications – Share Wheel</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .notif-item { display: flex; align-items: flex-start; gap: 14px; padding: 16px; border-bottom: 1px solid #f1f5f9; }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-item.unread { background: #eff6ff; border-left: 4px solid #2563eb; }
+    .notif-item.read { opacity: 0.6; }
+    .notif-icon { font-size: 1.4rem; margin-top: 2px; }
+    .notif-body { flex: 1; }
+    .notif-msg { font-size: .95rem; color: #1e293b; font-weight: 500; }
+    .notif-status { font-size: .78rem; color: #94a3b8; margin-top: 4px; }
+    .mark-read-btn { background: none; border: 1px solid #cbd5e1; padding: 5px 12px; border-radius: 6px; font-size: .78rem; color: #64748b; cursor: pointer; white-space: nowrap; }
+    .mark-read-btn:hover { background: #f1f5f9; }
+    .mark-all-btn { background: #2563eb; color: #fff; border: none; padding: 8px 18px; border-radius: 8px; font-size: .85rem; font-weight: 600; cursor: pointer; }
+    .empty-state { text-align: center; padding: 40px; color: #94a3b8; font-size: 1rem; }
+  </style>
+</head>
+<body>
+<nav id="nav"></nav>
+<div class="container">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;">🔔 Notifications</h2>
+      <button class="mark-all-btn" onclick="markAllRead()">Mark All as Read</button>
+    </div>
+    <div id="notifList"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireLogin();
+buildNav('notifications.html');
+const user = getUser();
+
+async function loadNotifications() {
+  const { ok, data } = await apiCall('GET', `/notifications?user_id=${user.user_id}`, null, null);
+  if (!ok) return;
+
+  const container = document.getElementById('notifList');
+  if (!data || data.length === 0) {
+    container.innerHTML = '<div class="empty-state">🎉 You have no notifications!</div>';
+    return;
+  }
+
+  container.innerHTML = data.map(n => `
+    <div class="notif-item ${n.is_read ? 'read' : 'unread'}" id="notif-${n.notification_id}">
+      <div class="notif-icon">${n.is_read ? '✅' : '🔔'}</div>
+      <div class="notif-body">
+        <div class="notif-msg">${n.message}</div>
+        <div class="notif-status">${n.is_read ? 'Read' : 'Unread'}</div>
+      </div>
+      ${!n.is_read ? `<button class="mark-read-btn" onclick="markRead(${n.notification_id})">Mark as Read</button>` : ''}
+    </div>
+  `).join('');
+}
+
+async function markRead(id) {
+  const { ok } = await apiCall('PUT', `/notifications/${id}`, {}, null);
+  if (ok) loadNotifications();
+}
+
+async function markAllRead() {
+  const { ok, data } = await apiCall('GET', `/notifications?user_id=${user.user_id}`, null, null);
+  if (!ok || !data) return;
+  const unread = data.filter(n => !n.is_read);
+  await Promise.all(unread.map(n => apiCall('PUT', `/notifications/${n.notification_id}`, {}, null)));
+  loadNotifications();
+}
+
+loadNotifications();
+</script>
+</body>
+</html>
