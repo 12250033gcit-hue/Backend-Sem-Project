@@ -68,8 +68,7 @@ async function doRegister() {
     const res=await fetch(API+'/users/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:uid,name,email,password,role})});
     const data=await res.json();
     if (res.ok) {
-      sessionStorage.setItem('sw_user', JSON.stringify({user_id:uid,name,email,role}));
-      window.location.href = role==='driver' ? 'driver/rides.html' : 'passenger/home.html';
+      window.location.href = 'login.html';
     } else {
       showErr(data.error || 'Registration failed. Please try again.');
       btn.textContent='Create Account'; btn.disabled=false;

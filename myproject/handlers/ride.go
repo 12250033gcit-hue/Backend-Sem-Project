@@ -16,7 +16,7 @@ import (
 // POST /rides/add
 func CreateRide(w http.ResponseWriter, r *http.Request) {
 	var ride models.Ride
-	if err := json.NewDecoder(r.Body).Decode(&ride); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&ride); err != nil {. 
 		errorResponse(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}

@@ -28,7 +28,7 @@
 <div class="container">
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-      <h2 style="margin:0;" id="pageTitle">📋 My Bookings</h2>
+      <h2 style="margin:0;" id="pageTitle"> My Bookings</h2>
       <button class="btn-outline" onclick="loadBookings()">Refresh</button>
     </div>
     <div id="bookingsList"></div>
@@ -42,7 +42,7 @@ buildNav('bookings.html');
 const user = getUser();
 
 if (user.role === 'driver') {
-  document.getElementById('pageTitle').textContent = '📋 Bookings on My Rides';
+  document.getElementById('pageTitle').textContent = ' Bookings on My Rides';
 }
 
 async function loadBookings() {
@@ -65,7 +65,7 @@ async function loadBookings() {
   }
 
   if (myBookings.length === 0) {
-    container.innerHTML = '<div class="empty-state">📭 No bookings found.</div>';
+    container.innerHTML = '<div class="empty-state"> No bookings found.</div>';
     return;
   }
 
@@ -89,14 +89,14 @@ async function loadBookings() {
           <span class="booking-badge ${badgeClass}">${b.status}</span>
         </div>
         <div class="booking-details">
-          <div class="booking-detail-item">📍 From<span>${ride.pickup || '-'}</span></div>
-          <div class="booking-detail-item">📍 To<span>${ride.destination || '-'}</span></div>
-          <div class="booking-detail-item">🕐 Time<span>${ride.time || '-'}</span></div>
-          <div class="booking-detail-item">💺 Seats<span>${b.seats_booked}</span></div>
-          <div class="booking-detail-item">💰 Total<span>Nu. ${totalCost}</span></div>
-          ${user.role === 'driver' ? `<div class="booking-detail-item">👤 Passenger ID<span>${b.passenger_id}</span></div>` : ''}
+          <div class="booking-detail-item"> From<span>${ride.pickup || '-'}</span></div>
+          <div class="booking-detail-item"> To<span>${ride.destination || '-'}</span></div>
+          <div class="booking-detail-item"> Time<span>${ride.time || '-'}</span></div>
+          <div class="booking-detail-item">Seats<span>${b.seats_booked}</span></div>
+          <div class="booking-detail-item">Total<span>Nu. ${totalCost}</span></div>
+          ${user.role === 'driver' ? `<div class="booking-detail-item">Passenger ID<span>${b.passenger_id}</span></div>` : ''}
         </div>
-        ${canCancel ? `<button class="cancel-btn" onclick="cancelBooking(${b.booking_id})">❌ Cancel Booking</button>` : ''}
+        ${canCancel ? `<button class="cancel-btn" onclick="cancelBooking(${b.booking_id})"> Cancel Booking</button>` : ''}
       </div>`;
   }).join('');
 }
